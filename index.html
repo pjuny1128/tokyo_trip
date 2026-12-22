@@ -103,7 +103,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';cl
 const SRC=id=>(DATA.live||[]).map(u=>u.replace('{id}',id)).concat(['data/'+id+'.json','https://queue-times.com/parks/'+id+'/queue_times.json']);
 let liveBusy=false,liveTried=false;
 async function pull(pk){const id=DATA.parks[pk].qid;for(const u of SRC(id)){try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),8000);const r=await fetch(u,{signal:c.signal,cache:'no-store',headers:u.indexOf('api.github.com')>=0?{Accept:'application/vnd.github.raw+json'}:{}});clearTimeout(tm);if(!r.ok)continue;const j=await r.json(),rides={};const add=x=>{rides[x.id]={w:x.wait_time,o:x.is_open,u:x.last_updated}};(j.rides||[]).forEach(add);(j.lands||[]).forEach(l=>(l.rides||[]).forEach(add));if(!Object.keys(rides).length)continue;let mx=0;for(const k in rides){const d=Date.parse(rides[k].u||'');if(d>mx)mx=d}S.live[pk]={t:mx||Date.now(),rides};save();return true}catch(e){}}return false}
-async function refreshLive(manual){if(liveBusy)return;liveBusy=true;drawLive();const ok=await pull(S.park);liveBusy=false;liveTried=true;if(manual)toast(ok?'대기시간을 새로 받았어요.':'실시간 데이터를 받을 수 없어요. 예측값을 보여줍니다.');render()}
+let liveAt=0;async function refreshLive(manual){if(liveBusy)return;liveBusy=true;liveAt=Date.now();drawLive();const ok=await pull(S.park);liveBusy=false;liveTried=true;if(manual)toast(ok?'대기시간을 새로 받았어요.':'실시간 데이터를 받을 수 없어요. 예측값을 보여줍니다.');render()}
 function liveAge(pk){const l=S.live[pk];return l?Math.round((Date.now()-l.t)/60000):null}
 function liveOf(pk,a){const l=S.live[pk],age=liveAge(pk);if(!l||age>30||!a||!a.q)return null;return l.rides[a.q]||null}
 function drawLive(){const age=liveAge(S.park),l=S.live[S.park];let t;
@@ -346,7 +346,7 @@ function start(d){load(d);document.querySelectorAll('nav.tabs button').forEach(b
  ['tdl','tds'].forEach(k=>$('#pk-'+k).onclick=()=>{S.park=k;closeSheet();render();const g=liveAge(k);if(g==null||g>5)refreshLive(false)});
  $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});mapEvents();render();refreshLive(false);
  setInterval(()=>{if(document.hidden)return;if(S.tab==='tool'){const nb=nextBuy(S.park),b=$('#tm-big');if(b&&nb)b.textContent=fmtLeft(nb.t-Date.now())}else if(S.tab==='route')drawDpaMini();drawLive()},20000);
- setInterval(()=>{if(!document.hidden)refreshLive(false)},300000);
+ setInterval(()=>{if(!document.hidden)refreshLive(false)},300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-liveAt>90000)refreshLive(false)});
  try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>S)}catch(e){}}
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
 </script>

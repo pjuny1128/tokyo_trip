@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1d3a">
+<link rel="icon" href="icon-192.png">
 <title>도쿄 디즈니 동선 지도</title>
 <meta name="claude:search" content="도쿄 디즈니랜드와 디즈니씨 이틀 방문용 개인 동선 앱. 조건 분기 동선, 어트랙션 목록, 핀과 번호 동선이 있는 파크 지도, DPA 구매 타이머와 예산 계산을 한 화면에서 본다. 휴대폰 세로 화면용 탭 구성.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -323,5 +326,6 @@ function start(d){load(d);document.querySelectorAll('nav.tabs button').forEach(b
  try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>S)}catch(e){}}
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
 </script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </body>
 </html>

@@ -1,0 +1,40 @@
+name: waits
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: waits
+  cancel-in-progress: false
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stop after the trip (runs through 2026-12-27 JST)
+        id: gate
+        run: |
+          if [ "$(TZ=Asia/Tokyo date +%Y%m%d)" -gt 20261227 ]; then echo "run=no" >> "$GITHUB_OUTPUT"; else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Fetch Queue-Times wait times and push them to the data branch
+        if: steps.gate.outputs.run == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir out && cd out && git init -q && git checkout -q --orphan data
+          ok=0
+          for p in 274 275; do
+            if curl -fsS --max-time 25 -A "Mozilla/5.0 (personal trip helper)" -H "Accept: application/json" -o "$p.tmp" "https://queue-times.com/parks/$p/queue_times.json" \
+               && python3 -c "import json; j=json.load(open('$p.tmp')); assert j.get('lands') or j.get('rides')"; then
+              mv "$p.tmp" "$p.json"; ok=1
+            else
+              rm -f "$p.tmp"; echo "fetch failed for park $p"
+            fi
+          done
+          [ "$ok" = 1 ] || { echo "no data fetched"; exit 1; }
+          git add -A
+          git -c user.name="waits-bot" -c user.email="waits-bot@users.noreply.github.com" commit -q -m "waits $(TZ=Asia/Tokyo date +%m%d-%H%M)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data

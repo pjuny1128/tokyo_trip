@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
     })));
     return;
   }
-  if (u.hostname === 'tile.openstreetmap.org' || u.hostname.endsWith('.basemaps.cartocdn.com')) {
+  if (u.hostname === 'tile.openstreetmap.org') {
     e.respondWith(caches.open(TILES).then(c => c.match(r.url).then(m => m || fetch(r.url, {mode: 'cors', credentials: 'omit'}).then(res => {
       if (res.ok) { c.put(r.url, res.clone()).then(() => trim(c)); }
       return res;

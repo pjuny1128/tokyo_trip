@@ -62,7 +62,7 @@ label.ck{display:flex;gap:.6rem;align-items:center;padding:.3rem 0;font-size:.95
 h3.h{margin:0;font-size:1.05rem}
 #lmap{position:absolute;inset:0;z-index:0;display:none}.lpin{border-radius:999px;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}.lme{width:22px;height:22px;border-radius:999px;background:#2f7de1;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45)}
 .lpin{position:relative}.lpl{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;white-space:nowrap;font-size:11px;font-weight:700;color:#16223f;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none}
-.ko.zA .lpl.m,.ko.zB .lpl{display:block}.lland{pointer-events:none}.lland span{display:none;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:12.5px;font-weight:800;letter-spacing:.04em;color:#5b6884;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}.ko.zL .lland span{display:block}
+.ko.zA .lpl.m,.ko.zB .lpl{display:block}.lland{pointer-events:none}.lland span{display:none;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:12.5px;font-weight:800;letter-spacing:.04em;color:#7a869e;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}.ko.zL .lland span{display:block}
 .lmew{position:relative;width:22px;height:22px}.lmew .lme{position:absolute;inset:0;box-sizing:border-box}.lme.man{background:#e8641c}.lcone{position:absolute;left:-21px;top:-21px;width:64px;height:64px;display:none;pointer-events:none}.lcone path{fill:#2f7de1;opacity:.42}
 </style>
 </head>
@@ -165,18 +165,21 @@ function ll(pk,q){const o=DATA.parks[pk].org;return [o[0]+q[1]/110540,o[1]+q[0]/
 function xyOf(pk,lat,lng){const o=DATA.parks[pk].org;return [(lng-o[1])*111320*Math.cos(o[0]*Math.PI/180),(lat-o[0])*110540]}
 function realMap(){const pk=S.park;$('#lmap').style.display='block';$('#map').style.display='none';$('#zoom').style.display='none';
  if(!LM.map||LM.pk!==pk){if(LM.map){LM.map.remove();LM.map=null}LM.map=L.map('lmap');LM.pk=pk;
-  LM.tl=null;LM.base=null;LM.lbL=L.layerGroup().addTo(LM.map);
-  const zc=()=>{const z=LM.map.getZoom(),c=LM.map.getContainer().classList;c.toggle('zL',z>=15&&z<19);c.toggle('zA',z>=16);c.toggle('zB',z>=18)};LM.map.on('zoomend',zc);LM.zc=zc;
+  LM.base=null;let bad=0,good=0;const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(LM.map);
+  tl.on('tileload',()=>{good++});tl.on('tileerror',()=>{bad++;if(bad>=4&&!good&&!LM.noFail&&!LM.fail&&LM.base==='osm'){LM.fail=true;toast('실제 지도를 불러오지 못해 약도로 보여줘요.');render()}});
+  LM.map.createPane('kb').style.zIndex=250;LM.cv=L.canvas({pane:'kb'});LM.kbL=L.layerGroup().addTo(LM.map);LM.kbF=[];LM.lbL=L.layerGroup().addTo(LM.map);
+  const zc=()=>{const z=LM.map.getZoom(),c=LM.map.getContainer().classList;c.toggle('zL',z>=15&&z<19);c.toggle('zA',z>=16);c.toggle('zB',z>=18);const w=z>=19?9:z>=18?6:z>=17?3.6:z>=16?2.2:1.2;(LM.kbF||[]).forEach(f=>f.setStyle({weight:w}))};LM.map.on('zoomend',zc);LM.zc=zc;
   LM.map.fitBounds(L.latLngBounds(P().attr.filter(a=>a.p&&!a.closed).map(a=>ll(pk,a.p))).pad(.08));
   LM.pinL=L.layerGroup().addTo(LM.map);LM.navL=L.layerGroup().addTo(LM.map);LM.meL=L.layerGroup().addTo(LM.map);
   LM.map.on('click',e=>{const q=xyOf(pk,e.latlng.lat,e.latlng.lng).map(Math.round);if(M.dest){M.dest=false;setNav({t:'pt',p:q,n:'찍은 지점'})}else if(!M.gps||M.place){M.man[pk]=q;M.place=false;drawMe();drawMapBar();mapMsg();toast('여기를 내 위치로 찍었어요.')}})}
  if(LM.base!==realMode())setBase();LM.zc();realPins();realMe();realNav();setTimeout(()=>{if(!LM.map)return;const z=LM.map.getSize();LM.map.invalidateSize();if(LM.fitPk!==pk&&LM.map.getSize().x>0){LM.fitPk=pk;if(!z.x)LM.map.fitBounds(L.latLngBounds(P().attr.filter(a=>a.p&&!a.closed).map(a=>ll(pk,a.p))).pad(.08))}},80)}
-function realMode(){return S.mapMode==='osm'||LM.koFail?'osm':'ko'}
-function setBase(){const md=realMode(),OSM='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';if(LM.tl)LM.map.removeLayer(LM.tl);LM.base=md;let bad=0,good=0;
- const tl=md==='osm'?L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:OSM}):L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,maxNativeZoom:19,attribution:OSM+' &copy; <a href="https://carto.com/attributions">CARTO</a>'});
- tl.on('tileload',()=>{good++});tl.on('tileerror',()=>{bad++;if(bad<4||good||LM.noFail||LM.tl!==tl)return;if(md==='ko'){LM.koFail=true;toast('한글 지도를 불러오지 못해 상세 지도로 바꿨어요.');setBase();drawMapBar()}else if(!LM.fail){LM.fail=true;toast('실제 지도를 불러오지 못해 약도로 보여줘요.');render()}});
- LM.tl=tl;tl.addTo(LM.map);LM.map.getContainer().classList.toggle('ko',md==='ko');LM.lbL.clearLayers();
- if(md==='ko')P().lands.forEach(l=>L.marker(ll(S.park,[l[1],l[2]]),{icon:L.divIcon({className:'lland',iconSize:[0,0],html:'<span>'+E(l[0])+'</span>'}),interactive:false,keyboard:false,zIndexOffset:-600}).addTo(LM.lbL))}
+function realMode(){return S.mapMode==='osm'?'osm':'ko'}
+function setBase(){const md=realMode(),pk=S.park;LM.base=md;LM.map.getContainer().classList.toggle('ko',md==='ko');LM.kbL.clearLayers();LM.lbL.clearLayers();LM.kbF=[];if(md!=='ko')return;
+ const g=P().geo,cs=getComputedStyle(document.documentElement),V=n=>cs.getPropertyValue(n).trim()||'#ccc',T=r=>r.map(q=>ll(pk,q)),o={renderer:LM.cv,pane:'kb',interactive:false};
+ const poly=(str,st)=>{const rs=rings(str).filter(r=>r.length>2).map(r=>[T(r)]);if(rs.length)L.polygon(rs,Object.assign({stroke:false,fillOpacity:1},o,st)).addTo(LM.kbL)};
+ poly(g.B,{fillColor:V('--land'),stroke:true,color:V('--line'),weight:1.5});poly(g.W,{fillColor:V('--water')});poly(g.P,{fillColor:V('--ped')});
+ rings(g.F).forEach(r=>{if(r.length>1)LM.kbF.push(L.polyline(T(r),Object.assign({color:V('--path'),weight:2.2,lineCap:'round',lineJoin:'round'},o)).addTo(LM.kbL))});poly(g.D,{fillColor:V('--bld')});
+ P().lands.forEach(l=>L.marker(ll(pk,[l[1],l[2]]),{icon:L.divIcon({className:'lland',iconSize:[0,0],html:'<span>'+E(l[0])+'</span>'}),interactive:false,keyboard:false,zIndexOffset:-600}).addTo(LM.lbL))}
 function realPins(){if(!LM.map)return;LM.pinL.clearLayers();const pk=S.park,Lp=pinList(),line=[];M.pins=Lp;
  Lp.forEach(q=>{const st=q.t==='step',sz=st?26:q.c==='major'?28:q.t==='attr'?16:22,icon=L.divIcon({className:'',iconSize:[sz,sz],iconAnchor:st?[sz/2-11,sz/2+11]:[sz/2,sz/2],html:'<div class="lpin" style="width:'+sz+'px;height:'+sz+'px;background:'+PINC[q.c]+';font-size:'+(sz>20?13:8)+'px">'+(q.s||'')+(q.t==='attr'||q.t==='extra'||q.t==='food'?'<span class="lpl'+(q.c==='major'?' m':'')+'">'+E(q.n)+'</span>':'')+'</div>'});
   L.marker(ll(pk,q.p),{icon,title:q.n,zIndexOffset:st?500:q.c==='major'?300:0}).addTo(LM.pinL).on('click',()=>openPin(q));if(st)line.push(ll(pk,q.p))});
@@ -252,8 +255,8 @@ function locate(){const fb=m=>{M.place=true;drawMapBar();mapMsg();toast(m+' 지�
  drawMapBar()}
 function drawMapBar(){const L=[['route','동선'],['attr','어트랙션'],['show','공연·그리팅'],['food','식당'],['wc','화장실']];
  $('#mapbar').innerHTML='<button id="mb-loc" class="chip '+(M.watch!=null?'gold':'')+'">'+(M.watch!=null?'위치 추적 중':'내 위치')+'</button><button id="mb-pl" class="chip '+(M.place?'gold':'')+'">위치 직접 찍기</button><button id="mb-ds" class="chip '+(M.dest?'gold':'')+'">목적지 찍기</button>'+(M.nav&&M.nav.pk===S.park?'<button id="mb-nx" class="chip">경로 지우기</button>':'')+L.map(l=>'<button data-l="'+l[0]+'" class="chip '+(S.layers[l[0]]?'on':'plain')+'">'+l[1]+'</button>').join('');
- $('#mapbar').insertAdjacentHTML('beforeend','<button id="mb-ko" class="chip '+(useReal()&&realMode()==='ko'?'on':'plain')+'">한글 지도</button><button id="mb-osm" class="chip '+(useReal()&&realMode()==='osm'?'on':'plain')+'">상세 지도(일본어)</button><button id="mb-simple" class="chip '+(!useReal()?'on':'plain')+'">약도(오프라인)</button>');
- const rm=m=>()=>{S.mapMode=m;LM.fail=false;LM.koFail=false;save();if(typeof window.L==='undefined')toast('실제 지도는 인터넷이 될 때만 열려요.');render()};$('#mb-ko').onclick=rm('real');$('#mb-osm').onclick=rm('osm');$('#mb-simple').onclick=()=>{S.mapMode='simple';save();render()};
+ $('#mapbar').insertAdjacentHTML('beforeend','<button id="mb-ko" class="chip '+(useReal()&&realMode()==='ko'?'on':'plain')+'">한글 지도</button><button id="mb-osm" class="chip '+(useReal()&&realMode()==='osm'?'on':'plain')+'">실제 지도(일본어)</button><button id="mb-simple" class="chip '+(!useReal()?'on':'plain')+'">약도(오프라인)</button>');
+ const rm=m=>()=>{S.mapMode=m;LM.fail=false;save();if(typeof window.L==='undefined')toast('실제 지도는 인터넷이 될 때만 열려요.');render()};$('#mb-ko').onclick=rm('real');$('#mb-osm').onclick=rm('osm');$('#mb-simple').onclick=()=>{S.mapMode='simple';save();render()};
  $('#mb-loc').onclick=locate;$('#mb-pl').onclick=()=>{M.place=!M.place;M.dest=false;drawMapBar();mapMsg()};$('#mb-ds').onclick=()=>{M.dest=!M.dest;M.place=false;drawMapBar();mapMsg()};
  const nx=$('#mb-nx');if(nx)nx.onclick=()=>{M.nav=null;drawNav();drawMapBar();mapMsg()};
  $('#mapbar').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{S.layers[b.dataset.l]=S.layers[b.dataset.l]?0:1;save();drawMapBar();drawPins()})}

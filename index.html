@@ -61,6 +61,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surf
 label.ck{display:flex;gap:.6rem;align-items:center;padding:.3rem 0;font-size:.95rem}label.ck input{width:1.3rem;height:1.3rem}label.ck span{flex:1}.card ul{margin:.3rem 0 0;padding-left:1.1rem;font-size:.9rem;color:var(--mut)}.card li{margin:.25rem 0}
 h3.h{margin:0;font-size:1.05rem}
 #lmap{position:absolute;inset:0;z-index:0;display:none}.lpin{border-radius:999px;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}.lme{width:22px;height:22px;border-radius:999px;background:#2f7de1;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.lpin{position:relative}.lpl{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;white-space:nowrap;font-size:11px;font-weight:700;color:#16223f;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none}
+.ko.zA .lpl.m,.ko.zB .lpl{display:block}.lland{pointer-events:none}.lland span{display:none;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:12.5px;font-weight:800;letter-spacing:.04em;color:#5b6884;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}.ko.zL .lland span{display:block}
+.lmew{position:relative;width:22px;height:22px}.lmew .lme{position:absolute;inset:0;box-sizing:border-box}.lme.man{background:#e8641c}.lcone{position:absolute;left:-21px;top:-21px;width:64px;height:64px;display:none;pointer-events:none}.lcone path{fill:#2f7de1;opacity:.42}
 </style>
 </head>
 <body>
@@ -161,19 +164,36 @@ function useReal(){return S.mapMode!=='simple'&&typeof window.L!=='undefined'&&!
 function ll(pk,q){const o=DATA.parks[pk].org;return [o[0]+q[1]/110540,o[1]+q[0]/(111320*Math.cos(o[0]*Math.PI/180))]}
 function xyOf(pk,lat,lng){const o=DATA.parks[pk].org;return [(lng-o[1])*111320*Math.cos(o[0]*Math.PI/180),(lat-o[0])*110540]}
 function realMap(){const pk=S.park;$('#lmap').style.display='block';$('#map').style.display='none';$('#zoom').style.display='none';
- if(!LM.map||LM.pk!==pk){if(LM.map){LM.map.remove();LM.map=null}LM.map=L.map('lmap');LM.pk=pk;let bad=0,good=0;
-  const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(LM.map);
-  tl.on('tileload',()=>{good++});tl.on('tileerror',()=>{bad++;if(bad>=4&&!good&&!LM.noFail&&!LM.fail){LM.fail=true;toast('실제 지도를 불러오지 못해 약도로 보여줘요.');render()}});
+ if(!LM.map||LM.pk!==pk){if(LM.map){LM.map.remove();LM.map=null}LM.map=L.map('lmap');LM.pk=pk;
+  LM.tl=null;LM.base=null;LM.lbL=L.layerGroup().addTo(LM.map);
+  const zc=()=>{const z=LM.map.getZoom(),c=LM.map.getContainer().classList;c.toggle('zL',z>=15&&z<19);c.toggle('zA',z>=16);c.toggle('zB',z>=18)};LM.map.on('zoomend',zc);LM.zc=zc;
   LM.map.fitBounds(L.latLngBounds(P().attr.filter(a=>a.p&&!a.closed).map(a=>ll(pk,a.p))).pad(.08));
   LM.pinL=L.layerGroup().addTo(LM.map);LM.navL=L.layerGroup().addTo(LM.map);LM.meL=L.layerGroup().addTo(LM.map);
   LM.map.on('click',e=>{const q=xyOf(pk,e.latlng.lat,e.latlng.lng).map(Math.round);if(M.dest){M.dest=false;setNav({t:'pt',p:q,n:'찍은 지점'})}else if(!M.gps||M.place){M.man[pk]=q;M.place=false;drawMe();drawMapBar();mapMsg();toast('여기를 내 위치로 찍었어요.')}})}
- realPins();realMe();realNav();setTimeout(()=>{if(!LM.map)return;const z=LM.map.getSize();LM.map.invalidateSize();if(LM.fitPk!==pk&&LM.map.getSize().x>0){LM.fitPk=pk;if(!z.x)LM.map.fitBounds(L.latLngBounds(P().attr.filter(a=>a.p&&!a.closed).map(a=>ll(pk,a.p))).pad(.08))}},80)}
+ if(LM.base!==realMode())setBase();LM.zc();realPins();realMe();realNav();setTimeout(()=>{if(!LM.map)return;const z=LM.map.getSize();LM.map.invalidateSize();if(LM.fitPk!==pk&&LM.map.getSize().x>0){LM.fitPk=pk;if(!z.x)LM.map.fitBounds(L.latLngBounds(P().attr.filter(a=>a.p&&!a.closed).map(a=>ll(pk,a.p))).pad(.08))}},80)}
+function realMode(){return S.mapMode==='osm'||LM.koFail?'osm':'ko'}
+function setBase(){const md=realMode(),OSM='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';if(LM.tl)LM.map.removeLayer(LM.tl);LM.base=md;let bad=0,good=0;
+ const tl=md==='osm'?L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:OSM}):L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,maxNativeZoom:19,attribution:OSM+' &copy; <a href="https://carto.com/attributions">CARTO</a>'});
+ tl.on('tileload',()=>{good++});tl.on('tileerror',()=>{bad++;if(bad<4||good||LM.noFail||LM.tl!==tl)return;if(md==='ko'){LM.koFail=true;toast('한글 지도를 불러오지 못해 상세 지도로 바꿨어요.');setBase();drawMapBar()}else if(!LM.fail){LM.fail=true;toast('실제 지도를 불러오지 못해 약도로 보여줘요.');render()}});
+ LM.tl=tl;tl.addTo(LM.map);LM.map.getContainer().classList.toggle('ko',md==='ko');LM.lbL.clearLayers();
+ if(md==='ko')P().lands.forEach(l=>L.marker(ll(S.park,[l[1],l[2]]),{icon:L.divIcon({className:'lland',iconSize:[0,0],html:'<span>'+E(l[0])+'</span>'}),interactive:false,keyboard:false,zIndexOffset:-600}).addTo(LM.lbL))}
 function realPins(){if(!LM.map)return;LM.pinL.clearLayers();const pk=S.park,Lp=pinList(),line=[];M.pins=Lp;
- Lp.forEach(q=>{const st=q.t==='step',sz=st?26:q.c==='major'?28:q.t==='attr'?16:22,icon=L.divIcon({className:'',iconSize:[sz,sz],iconAnchor:st?[sz/2-11,sz/2+11]:[sz/2,sz/2],html:'<div class="lpin" style="width:'+sz+'px;height:'+sz+'px;background:'+PINC[q.c]+';font-size:'+(sz>20?13:8)+'px">'+(q.s||'')+'</div>'});
+ Lp.forEach(q=>{const st=q.t==='step',sz=st?26:q.c==='major'?28:q.t==='attr'?16:22,icon=L.divIcon({className:'',iconSize:[sz,sz],iconAnchor:st?[sz/2-11,sz/2+11]:[sz/2,sz/2],html:'<div class="lpin" style="width:'+sz+'px;height:'+sz+'px;background:'+PINC[q.c]+';font-size:'+(sz>20?13:8)+'px">'+(q.s||'')+(q.t==='attr'||q.t==='extra'||q.t==='food'?'<span class="lpl'+(q.c==='major'?' m':'')+'">'+E(q.n)+'</span>':'')+'</div>'});
   L.marker(ll(pk,q.p),{icon,title:q.n,zIndexOffset:st?500:q.c==='major'?300:0}).addTo(LM.pinL).on('click',()=>openPin(q));if(st)line.push(ll(pk,q.p))});
  if(line.length>1)L.polyline(line,{color:'#0b1d3a',weight:2,opacity:.55,dashArray:'5 7',interactive:false}).addTo(LM.pinL)}
-function realMe(){if(!LM.map)return;LM.meL.clearLayers();let p=null,acc=0;if(M.gps){p=[M.gps.lat,M.gps.lon];acc=M.gps.acc}else if(M.man[S.park])p=ll(S.park,M.man[S.park]);if(!p)return;
- if(acc)L.circle(p,{radius:acc,color:'#2f7de1',weight:1,fillOpacity:.15,interactive:false}).addTo(LM.meL);L.marker(p,{icon:L.divIcon({className:'',iconSize:[22,22],iconAnchor:[11,11],html:'<div class="lme"></div>'}),zIndexOffset:1000,interactive:false}).addTo(LM.meL)}
+function realMe(){if(!LM.map)return;LM.meL.clearLayers();const m=mePos();
+ if(M.gps){const p=[M.gps.lat,M.gps.lon];if(M.gps.acc)L.circle(p,{radius:M.gps.acc,color:'#2f7de1',weight:1,fillOpacity:.15,interactive:false}).addTo(LM.meL);
+  L.marker(p,{icon:L.divIcon({className:'',iconSize:[22,22],iconAnchor:[11,11],html:'<div class="lmew"><svg id="lcone" class="lcone" viewBox="-32 -32 64 64"><path d="M0 0L-16 -26A30.5 30.5 0 0 1 16 -26Z"/></svg><div class="lme"></div></div>'}),zIndexOffset:1000,interactive:false}).addTo(LM.meL)}
+ if(m&&m.src==='man')L.marker(ll(S.park,m.p),{icon:L.divIcon({className:'',iconSize:[22,22],iconAnchor:[11,11],html:'<div class="lme'+(M.gps?' man':'')+'"></div>'}),zIndexOffset:900,interactive:false}).addTo(LM.meL);drawCone()}
+/* compass heading (device orientation); used only to turn the cone, never stored or sent */
+let HD={on:false,v:null,t:0};
+function hdEv(e){let h=null;if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=360-e.alpha;if(h==null||isNaN(h))return;
+ h=(h+((screen.orientation&&screen.orientation.angle)||0)+720)%360;if(HD.v!=null){const d=((h-HD.v+540)%360)-180;h=(HD.v+d*.35+360)%360}HD.v=h;const n=Date.now();if(n-HD.t<90)return;HD.t=n;drawCone()}
+function hdStart(){if(HD.on)return;HD.on=true;const add=()=>{window.addEventListener('deviceorientationabsolute',hdEv);window.addEventListener('deviceorientation',hdEv)};
+ add();try{const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission==='function')D.requestPermission().then(r=>{if(r==='granted')add()}).catch(()=>{})}catch(e){}}
+function hdStop(){HD.on=false;HD.v=null;window.removeEventListener('deviceorientationabsolute',hdEv);window.removeEventListener('deviceorientation',hdEv);drawCone()}
+function drawCone(){const h=HD.v,c=document.getElementById('lcone');if(c){c.style.display=h==null?'none':'block';if(h!=null)c.style.transform='rotate('+h.toFixed(0)+'deg)'}
+ const g=document.getElementById('mecone');if(g){if(h==null)g.setAttribute('display','none');else{const R=rot(S.park),o=R.f(0,0),n=R.f(0,1);g.removeAttribute('display');g.setAttribute('transform','rotate('+(h+Math.atan2(n[0]-o[0],-(n[1]-o[1]))*180/Math.PI).toFixed(0)+')')}}}
 function realNav(){if(!LM.map||!LM.navL)return;LM.navL.clearLayers();if(M.navPts&&M.nav&&M.nav.pk===S.park)L.polyline(M.navPts.map(q=>ll(S.park,q)),{color:'#e8641c',weight:5,opacity:.9,interactive:false}).addTo(LM.navL)}
 
 /* ---------- map ---------- */
@@ -200,7 +220,7 @@ function drawPins(){if(useReal()&&LM.map&&LM.pk===S.park){realPins();realMe();re
  const pts=L.filter(q=>q.t==='step').map(q=>{const s=R.f(q.p[0],q.p[1]);return s[0].toFixed(1)+','+s[1].toFixed(1)});
  $('#rtl').innerHTML=pts.length>1?'<polyline class="rt" id="rtp" points="'+pts.join(' ')+'"/>':'';drawMe();applyVB()}
 function mePos(){const o=P().org;if(M.gps){const x=(M.gps.lon-o[1])*111320*Math.cos(o[0]*Math.PI/180),y=(M.gps.lat-o[0])*110540;if(Math.hypot(x,y)<=1500)return {p:[x,y],acc:M.gps.acc,src:'gps'}}const m=M.man[S.park];return m?{p:m,acc:0,src:'man'}:null}
-function drawMe(){if(useReal()&&LM.map){realMe();return}const q=mePos(),R=rot(S.park);if(!q){$('#me').innerHTML='';return}const s=R.f(q.p[0],q.p[1]),acc=Math.min(q.acc||0,200);$('#me').innerHTML=(acc>8?'<circle cx="'+s[0]+'" cy="'+s[1]+'" r="'+acc+'" fill="var(--c2)" opacity=".16"/>':'')+'<g class="pin" data-x="'+s[0]+'" data-y="'+s[1]+'" data-off="0"><circle r="7.5" fill="var(--c2)"/><circle r="2.5" fill="#fff" stroke="none"/></g>';applyVB()}
+function drawMe(){if(useReal()&&LM.map){realMe();return}const q=mePos(),R=rot(S.park);if(!q){$('#me').innerHTML='';return}const s=R.f(q.p[0],q.p[1]),acc=Math.min(q.acc||0,200);$('#me').innerHTML=(acc>8?'<circle cx="'+s[0]+'" cy="'+s[1]+'" r="'+acc+'" fill="var(--c2)" opacity=".16"/>':'')+'<g class="pin" data-x="'+s[0]+'" data-y="'+s[1]+'" data-off="0">'+(q.src==='gps'?'<path id="mecone" d="M0 0L-11.5 -19A22 22 0 0 1 11.5 -19Z" fill="var(--c2)" opacity=".42" stroke="none" display="none"/>':'')+'<circle r="7.5" fill="var(--c2)"/><circle r="2.5" fill="#fff" stroke="none"/></g>';applyVB();drawCone()}
 function applyVB(){const svg=$('#map'),v=M.vb;if(!v)return;const cw=svg.clientWidth||360,ch=svg.clientHeight||480;const k=Math.max(v.w/cw,v.h/ch);svg.setAttribute('viewBox',v.x+' '+v.y+' '+v.w+' '+v.h);M.k=k;
  svg.querySelectorAll('.pin').forEach(g=>{const o=+g.dataset.off?12*k:0;g.setAttribute('transform','translate('+(+g.dataset.x+o)+','+(+g.dataset.y-o)+') scale('+k+')')});
  svg.querySelectorAll('.ll').forEach(t=>{t.setAttribute('x',t.dataset.x);t.setAttribute('y',t.dataset.y);t.setAttribute('font-size',12*k);t.setAttribute('stroke-width',3*k)});
@@ -217,13 +237,13 @@ function mapEvents(){const svg=$('#map');
  svg.addEventListener('wheel',e=>{e.preventDefault();const c=svgPt(e);zoomAt(e.deltaY>0?1.2:1/1.2,c[0],c[1])},{passive:false});
  $('#z-in').onclick=()=>zoomAt(1/1.5);$('#z-out').onclick=()=>zoomAt(1.5);$('#z-fit').onclick=()=>{M.vb=Object.assign({},M.fit);applyVB()};
  window.addEventListener('resize',applyVB)}
-function mapMsg(){drawNav();const me=mePos(),q=me&&me.p;let t=M.place?'지도에서 지금 있는 곳을 누르세요.':M.dest?'지도에서 가려는 곳을 누르세요.':(me?'':(useReal()?'지도를 누르면 그곳이 내 위치로 찍혀요. "내 위치"는 GPS를 씁니다.':'내 위치를 켜거나 직접 찍으면 걷는 경로와 거리를 볼 수 있어요.'));
+function mapMsg(){drawNav();const me=mePos(),q=me&&me.p;let t=M.place?'지도에서 지금 있는 곳을 누르세요.':M.dest?'지도에서 가려는 곳을 누르세요.':(me?'':(useReal()?'핀을 누르면 "여기까지 걷는 경로"가 있어요. 지도를 누르면 그곳이 내 위치로 찍힙니다.':'내 위치를 켜거나 직접 찍으면 걷는 경로와 거리를 볼 수 있어요.'));
  if(q&&!M.place){const nx=P().route.findIndex((s,i)=>!S.step[S.park][i]&&stepPos(S.park,s));if(nx>=0){const d=stepPos(S.park,P().route[nx]);t=(me.src==='gps'?'GPS':'직접 찍은 위치')+' · 다음: '+P().route[nx].title+' · 직선 약 '+Math.round(Math.hypot(d[0]-q[0],d[1]-q[1])/10)*10+'m'}}if(M.nav&&M.nav.pk===S.park&&M.navInfo&&!M.place)t='경로: '+M.nav.name+'까지 약 '+Math.round(M.navInfo.len/10)*10+'m · 걸어서 약 '+Math.max(1,Math.ceil(M.navInfo.len/65))+'분(추정)'+(M.navInfo.straight?' · 보행로 자료가 끊겨 직선으로 표시':' · OpenStreetMap 보행로 기준 대략 경로');$('#mapmsg').textContent=t}
-function stopWatch(){if(M.watch!=null){try{navigator.geolocation.clearWatch(M.watch)}catch(e){}M.watch=null}M.gps=null;drawMe();drawMapBar();mapMsg()}
+function stopWatch(){hdStop();if(M.watch!=null){try{navigator.geolocation.clearWatch(M.watch)}catch(e){}M.watch=null}M.gps=null;drawMe();drawMapBar();mapMsg()}
 function locate(){const fb=m=>{M.place=true;drawMapBar();mapMsg();toast(m+' 지도를 눌러 직접 찍어 주세요.')};
  if(M.watch!=null){stopWatch();toast('위치 추적을 껐어요.');return}
  if(!window.isSecureContext)return fb('HTTPS가 아니라서 위치를 쓸 수 없어요.');if(!navigator.geolocation)return fb('이 화면에서는 위치를 쓸 수 없어요.');
- M.first=true;
+ M.first=true;hdStart();
  try{M.watch=navigator.geolocation.watchPosition(pos=>{const {latitude,longitude,accuracy}=pos.coords;M.gps={lat:latitude,lon:longitude,acc:accuracy};M.place=false;const q=mePos();
    if(M.first){M.first=false;if(useReal()&&LM.map){LM.map.setView([latitude,longitude],Math.max(LM.map.getZoom(),15));toast('현재 위치를 따라갑니다(오차 약 '+Math.round(accuracy)+'m).')}else if(q&&q.src==='gps'){focusMap(q.p);toast('현재 위치를 따라갑니다(오차 약 '+Math.round(accuracy)+'m).')}else toast('지금은 파크 밖이에요. 파크 안에 들어오면 표시됩니다.')}
    drawMe();drawMapBar();mapMsg()},
@@ -232,7 +252,8 @@ function locate(){const fb=m=>{M.place=true;drawMapBar();mapMsg();toast(m+' 지�
  drawMapBar()}
 function drawMapBar(){const L=[['route','동선'],['attr','어트랙션'],['show','공연·그리팅'],['food','식당'],['wc','화장실']];
  $('#mapbar').innerHTML='<button id="mb-loc" class="chip '+(M.watch!=null?'gold':'')+'">'+(M.watch!=null?'위치 추적 중':'내 위치')+'</button><button id="mb-pl" class="chip '+(M.place?'gold':'')+'">위치 직접 찍기</button><button id="mb-ds" class="chip '+(M.dest?'gold':'')+'">목적지 찍기</button>'+(M.nav&&M.nav.pk===S.park?'<button id="mb-nx" class="chip">경로 지우기</button>':'')+L.map(l=>'<button data-l="'+l[0]+'" class="chip '+(S.layers[l[0]]?'on':'plain')+'">'+l[1]+'</button>').join('');
- $('#mapbar').insertAdjacentHTML('beforeend','<button id="mb-real" class="chip '+(useReal()?'on':'plain')+'">실제 지도</button><button id="mb-simple" class="chip '+(!useReal()?'on':'plain')+'">약도(오프라인)</button>');$('#mb-real').onclick=()=>{S.mapMode='real';LM.fail=false;if(typeof window.L==='undefined')toast('실제 지도는 인터넷이 될 때만 열려요.');render()};$('#mb-simple').onclick=()=>{S.mapMode='simple';render()};
+ $('#mapbar').insertAdjacentHTML('beforeend','<button id="mb-ko" class="chip '+(useReal()&&realMode()==='ko'?'on':'plain')+'">한글 지도</button><button id="mb-osm" class="chip '+(useReal()&&realMode()==='osm'?'on':'plain')+'">상세 지도(일본어)</button><button id="mb-simple" class="chip '+(!useReal()?'on':'plain')+'">약도(오프라인)</button>');
+ const rm=m=>()=>{S.mapMode=m;LM.fail=false;LM.koFail=false;save();if(typeof window.L==='undefined')toast('실제 지도는 인터넷이 될 때만 열려요.');render()};$('#mb-ko').onclick=rm('real');$('#mb-osm').onclick=rm('osm');$('#mb-simple').onclick=()=>{S.mapMode='simple';save();render()};
  $('#mb-loc').onclick=locate;$('#mb-pl').onclick=()=>{M.place=!M.place;M.dest=false;drawMapBar();mapMsg()};$('#mb-ds').onclick=()=>{M.dest=!M.dest;M.place=false;drawMapBar();mapMsg()};
  const nx=$('#mb-nx');if(nx)nx.onclick=()=>{M.nav=null;drawNav();drawMapBar();mapMsg()};
  $('#mapbar').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{S.layers[b.dataset.l]=S.layers[b.dataset.l]?0:1;save();drawMapBar();drawPins()})}
@@ -290,7 +311,7 @@ function drawNav(){const g=$('#nav')||{};const nv=M.nav,me=mePos();if(!nv||nv.pk
  M.navFrom=me.p.slice();M.navTo=nv.to;M.navInfo={len:r.len,straight};M.navPts=r.pts;realNav();
  g.innerHTML='<polyline class="nv" id="nvp" points="'+r.pts.map(q=>{const s=R.f(q[0],q[1]);return s[0].toFixed(1)+','+s[1].toFixed(1)}).join(' ')+'"/>';applyVB()}
 function setNav(q){const me=mePos();M.nav={pk:S.park,to:q.p,name:q.n};M.navInfo=null;M.navFrom=null;closeSheet();
- if(!me){M.place=true;drawMapBar();mapMsg();toast('먼저 지금 있는 곳을 지도에서 눌러 주세요.');return}drawNav();drawMapBar();mapMsg();
+ if(!me){M.place=true;drawMapBar();mapMsg();toast(M.gps?'지금은 파크 밖이에요. 출발할 곳을 지도에서 눌러 주세요.':'먼저 지금 있는 곳을 지도에서 눌러 주세요.');return}drawNav();drawMapBar();mapMsg();
  if(M.navInfo){const R=rot(S.park),a=R.f(me.p[0],me.p[1]),b=R.f(q.p[0],q.p[1]),w=Math.max(Math.abs(a[0]-b[0]),120)+90,h=Math.max(Math.abs(a[1]-b[1]),120)+120;M.vb={x:(a[0]+b[0])/2-w/2,y:(a[1]+b[1])/2-h/2,w,h};applyVB();if(useReal()&&LM.map&&M.navPts)LM.map.fitBounds(L.latLngBounds(M.navPts.map(z=>ll(S.park,z))).pad(.15))}}
 
 /* ---------- tools tab ---------- */

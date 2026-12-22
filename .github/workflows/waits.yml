@@ -1,40 +1,60 @@
 name: waits
+# Copies Queue-Times wait times for Tokyo Disneyland (274) and DisneySea (275) to the "data" branch.
+# GitHub's own schedule is too irregular for 5-minute updates, so one run keeps fetching every 5 minutes
+# for about 50 minutes and then starts the next run itself. The schedule below only restarts the chain.
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
+    paths: ['.github/workflows/**']
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: waits
   cancel-in-progress: false
 jobs:
   pull:
     runs-on: ubuntu-latest
+    timeout-minutes: 58
     steps:
-      - name: Stop after the trip (runs through 2026-12-27 JST)
-        id: gate
-        run: |
-          if [ "$(TZ=Asia/Tokyo date +%Y%m%d)" -gt 20261227 ]; then echo "run=no" >> "$GITHUB_OUTPUT"; else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
-      - name: Fetch Queue-Times wait times and push them to the data branch
-        if: steps.gate.outputs.run == 'yes'
+      - name: Fetch every 5 minutes (07:00-22:30 JST, through 2026-12-27), once otherwise
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -e
-          mkdir out && cd out && git init -q && git checkout -q --orphan data
-          ok=0
-          for p in 274 275; do
-            if curl -fsS --max-time 25 -A "Mozilla/5.0 (personal trip helper)" -H "Accept: application/json" -o "$p.tmp" "https://queue-times.com/parks/$p/queue_times.json" \
-               && python3 -c "import json; j=json.load(open('$p.tmp')); assert j.get('lands') or j.get('rides')"; then
-              mv "$p.tmp" "$p.json"; ok=1
+          set -u
+          if [ "$(TZ=Asia/Tokyo date +%Y%m%d)" -gt 20261227 ]; then echo "trip is over - nothing to do"; exit 0; fi
+          fetch() {
+            rm -rf out && mkdir out && cd out && git init -q && git checkout -q --orphan data
+            ok=0
+            for p in 274 275; do
+              if curl -fsS --max-time 25 -A "Mozilla/5.0 (personal trip helper)" -H "Accept: application/json" -o "$p.tmp" "https://queue-times.com/parks/$p/queue_times.json" \
+                 && python3 -c "import json; j=json.load(open('$p.tmp')); assert j.get('lands') or j.get('rides')"; then
+                mv "$p.tmp" "$p.json"; ok=1
+              else
+                rm -f "$p.tmp"; echo "fetch failed for park $p"
+              fi
+            done
+            if [ "$ok" = 1 ]; then
+              git add -A
+              git -c user.name="waits-bot" -c user.email="waits-bot@users.noreply.github.com" commit -q -m "waits $(TZ=Asia/Tokyo date +%m%d-%H%M)"
+              git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data || echo "push failed"
+              echo "updated $(TZ=Asia/Tokyo date +%H:%M)"
             else
-              rm -f "$p.tmp"; echo "fetch failed for park $p"
+              echo "no data this round"
             fi
+            cd ..
+          }
+          active() { t=$((10#$(TZ=Asia/Tokyo date +%H%M))); [ "$t" -ge 700 ] && [ "$t" -le 2230 ]; }
+          start=$(date +%s)
+          fetch
+          if ! active; then echo "outside park hours - single fetch"; exit 0; fi
+          while [ $(( $(date +%s) - start )) -lt 2940 ]; do
+            sleep 290
+            fetch
           done
-          [ "$ok" = 1 ] || { echo "no data fetched"; exit 1; }
-          git add -A
-          git -c user.name="waits-bot" -c user.email="waits-bot@users.noreply.github.com" commit -q -m "waits $(TZ=Asia/Tokyo date +%m%d-%H%M)"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+          if active; then
+            gh workflow run waits.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "next run started" || echo "could not start the next run; the schedule will restart it"
+          fi

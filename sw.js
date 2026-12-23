@@ -1,6 +1,6 @@
 // Offline shell for the route map. Positions and wait times never pass through the cache.
-const V = 'tt-v3', SHELL = V + '-shell', TILES = V + '-tiles', TILE_MAX = 500;
-const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
+const V = 'tt-v3', SHELL = V + '-shell', TILES = V + '-tiles', TILE_MAX = 700;
+const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => Promise.all([c.add('./'), ...CDN.map(u => c.add(u).catch(() => {}))])).then(() => self.skipWaiting()));
 });
@@ -30,7 +30,7 @@ self.addEventListener('fetch', e => {
     })));
     return;
   }
-  if (u.hostname === 'tile.openstreetmap.org' || u.hostname.endsWith('.tile.openstreetmap.fr') || u.hostname === 'server.arcgisonline.com') {
+  if (u.hostname === 'tile.openstreetmap.org' || u.hostname.endsWith('.tile.openstreetmap.fr') || u.hostname === 'server.arcgisonline.com' || u.hostname === 'tiles.openfreemap.org') {
     // map tiles: saved copy first; otherwise fetch, keep a copy, and fall back to a plain request if that is refused
     e.respondWith(caches.open(TILES).then(c => c.match(r.url).then(m => m || fetch(r.url, {mode: 'cors', credentials: 'omit'}).then(res => {
       if (res.ok) { c.put(r.url, res.clone()).then(() => trim(c)); }

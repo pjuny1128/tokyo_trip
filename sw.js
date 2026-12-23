@@ -14,9 +14,10 @@ async function trim(cache) {
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = new URL(r.url);
+  if (u.pathname.endsWith('/ver.txt')) return; // version check: always from the network, never saved
   if (u.origin === location.origin) {
     // page and its own files: newest copy when online, saved copy when offline
-    e.respondWith(fetch(r).then(res => {
+    e.respondWith((r.mode === 'navigate' ? fetch(r.url, {cache: 'no-cache', credentials: 'same-origin'}) : fetch(r)).then(res => {
       if (res.ok) { const cp = res.clone(); caches.open(SHELL).then(c => c.put(r.mode === 'navigate' ? './' : r, cp)); }
       return res;
     }).catch(() => caches.match(r.mode === 'navigate' ? './' : r, {ignoreSearch: true}).then(m => m || Response.error())));
